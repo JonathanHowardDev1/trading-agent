@@ -33,7 +33,7 @@ const DEFAULT_STRATEGY_CONFIG = {
     strongDowntrendSlopePercent: -0.5, 
     targetSafetyBufferPercent: 0.1,
     minimumProjectedMovementPercent: 1.5, 
-    minimumNetRewardRiskRatio: 1.5,
+    minimumNetRewardRiskRatio: 0,
     dynamicStopLoss: {
         enabled: false,
         atrMultiplier: 5,
