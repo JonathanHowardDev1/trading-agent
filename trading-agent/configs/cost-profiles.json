@@ -1,0 +1,35 @@
+{
+  "expected": {
+    "description": "Likely PancakeSwap V3 route for liquid WBNB/USDT trading.",
+    "costMultiplier": 1,
+    "costModel": {
+      "poolFeePercent": 0.05,
+      "slippagePercentPerSwap": 0.02,
+      "gasPriceGwei": 0.05,
+      "swapGasUnits": 250000,
+      "approvalGasUnits": 65000
+    }
+  },
+  "conservative": {
+    "description": "Higher-fee 0.25 percent route with conservative execution impact.",
+    "costMultiplier": 1,
+    "costModel": {
+      "poolFeePercent": 0.25,
+      "slippagePercentPerSwap": 0.05,
+      "gasPriceGwei": 0.05,
+      "swapGasUnits": 250000,
+      "approvalGasUnits": 65000
+    }
+  },
+  "stress": {
+    "description": "Conservative route with all modeled costs increased by 50 percent.",
+    "costMultiplier": 1.5,
+    "costModel": {
+      "poolFeePercent": 0.25,
+      "slippagePercentPerSwap": 0.05,
+      "gasPriceGwei": 0.05,
+      "swapGasUnits": 250000,
+      "approvalGasUnits": 65000
+    }
+  }
+}

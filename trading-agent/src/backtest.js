@@ -371,6 +371,10 @@ function determineGrade({
     maximumDrawdownPercent,
     config
 }) {
+    if (closedTrades === 0) {
+        return "INCONCLUSIVE";
+    }
+
     if (
         netProfitUsdt <= 0 ||
         maximumDrawdownPercent >

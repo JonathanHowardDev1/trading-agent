@@ -7,6 +7,7 @@ const {
 } = require("./indicators");
 
 const {
+    calculateRequiredTarget,
     evaluateTradeOpportunity
 } = require("./cost-model");
 
@@ -28,7 +29,8 @@ const DEFAULT_STRATEGY_CONFIG = {
     trailingStopPercent: 0.5,
     maximumHoldMinutes: 180,
     minimumHoldMinutes: 15,
-    strongDowntrendSlopePercent: -0.5
+    strongDowntrendSlopePercent: -0.5, 
+    targetSafetyBufferPercent: 0.1,
 };
 
 function normalizeStrategyConfig(suppliedConfig = {}) {
@@ -50,8 +52,15 @@ function normalizeStrategyConfig(suppliedConfig = {}) {
         "trailingStopPercent",
         "maximumHoldMinutes",
         "minimumHoldMinutes",
-        "strongDowntrendSlopePercent"
+        "strongDowntrendSlopePercent",
+        "targetSafetyBufferPercent",
     ];
+
+    if (config.targetSafetyBufferPercent < 0) {
+        throw new Error(
+            "targetSafetyBufferPercent cannot be negative."
+        );
+    }
 
     for (const name of requiredNumbers) {
         if (!Number.isFinite(config[name])) {
@@ -224,8 +233,52 @@ function evaluateEntrySignal({
         );
     }
 
-    const projectedExitPriceUsdt =
-        indicators.bollinger.middle;
+    const costConfig = {
+        ...config.costModel,
+        costMultiplier: config.costMultiplier
+    };
+
+    const requiredTarget = calculateRequiredTarget({
+        positionUsdt: proposedPositionUsdt,
+        entryPriceUsdt: candle.close,
+        minimumNetProfitUsdt: config.minimumNetProfitUsdt,
+        minimumProfitToCostRatio: config.minimumProfitToCostRatio,
+        includeApproval: approvalRequired,
+        costConfig
+    });
+
+    const bufferedRequiredTarget =
+        requiredTarget.requiredExitPriceUsdt *
+        (
+            1 +
+            (
+                strategyConfig.targetSafetyBufferPercent /
+                100
+            )
+        );
+
+    const maximumSupportedTarget =
+        indicators.bollinger.upper;
+
+    if (
+        !Number.isFinite(maximumSupportedTarget) ||
+        bufferedRequiredTarget >
+        maximumSupportedTarget
+    ) {
+        return createSkipDecision(
+            [
+                "REQUIRED_TARGET_OUTSIDE_BOLLINGER_RANGE"
+            ],
+            index,
+            candle,
+            indicators
+        );
+    }
+
+    const projectedExitPriceUsdt = Math.max(
+        indicators.bollinger.middle,
+        bufferedRequiredTarget
+    );
 
     const costEvaluation = evaluateTradeOpportunity({
         positionUsdt: proposedPositionUsdt,
@@ -234,10 +287,7 @@ function evaluateEntrySignal({
         minimumNetProfitUsdt: config.minimumNetProfitUsdt,
         minimumProfitToCostRatio: config.minimumProfitToCostRatio,
         includeApproval: approvalRequired,
-        costConfig: {
-            ...config.costModel,
-            costMultiplier: config.costMultiplier
-        }
+        costConfig
     });
 
     if (!costEvaluation.accepted) {
@@ -274,6 +324,7 @@ function evaluateEntrySignal({
         timestamp: candle.closeTime,
         signalPriceUsdt: candle.close,
         projectedExitPriceUsdt,
+        requiredTargetPriceUsdt: requiredTarget.requiredExitPriceUsdt,
         proposedPositionUsdt,
         reasons: ["QUALIFIED_MEAN_REVERSION_ENTRY"],
         indicators,

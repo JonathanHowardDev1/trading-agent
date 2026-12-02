@@ -28,5 +28,6 @@
   "trailingActivationPercent": 0.75,
   "trailingStopPercent": 0.5,
   "minimumHoldMinutes": 15,
-  "strongDowntrendSlopePercent": -0.5
+  "strongDowntrendSlopePercent": -0.5,
+  "targetSafetyBufferPercent": 0.1
 }
