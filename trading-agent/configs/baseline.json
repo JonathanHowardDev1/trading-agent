@@ -29,5 +29,6 @@
   "trailingStopPercent": 0.5,
   "minimumHoldMinutes": 15,
   "strongDowntrendSlopePercent": -0.5,
-  "targetSafetyBufferPercent": 0.1
+  "targetSafetyBufferPercent": 0.1,
+  "minimumProjectedMovementPercent": 1.5
 }
