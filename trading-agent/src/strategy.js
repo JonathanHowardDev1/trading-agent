@@ -8,13 +8,13 @@ const {
 
 const {
     calculateRequiredTarget,
-    evaluateTradeOpportunity
+    evaluateTradeOpportunity, 
+    simulateRoundTrip,
 } = require("./cost-model");
 
 const {
     createRiskState,
     evaluateEntryRisk, 
-    simulateRoundTrip
 } = require("./risk-manager");
 
 const DEFAULT_STRATEGY_CONFIG = {

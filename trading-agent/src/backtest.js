@@ -665,12 +665,12 @@ async function runBacktest({
         position: null,
         pendingEntry: null,
         approvalPaid: false, 
-        stopLossPercent: decision.stopLossPercent,
-        stopPriceUsdt:
-            calculateStopPrice(
-                candle.open,
-                pending.stopLossPercent
-            ),
+        proposedPositionUsdt:
+            decision.proposedPositionUsdt,
+        stopLossPercent:
+            decision.stopLossPercent,
+        indicators:
+            decision.indicators
     };
 
     const riskState =
@@ -859,24 +859,28 @@ async function runBacktest({
                             pending.signalTime,
                         entryTime:
                             candle.openTime,
-                        entryIndex: index,
+                        entryIndex:
+                            index,
                         entryPriceUsdt:
                             candle.open,
                         targetPriceUsdt:
-                            pending
-                                .targetPriceUsdt,
+                            pending.targetPriceUsdt,
+                        stopLossPercent:
+                            pending.stopLossPercent,
+                        stopPriceUsdt:
+                            calculateStopPrice(
+                                candle.open,
+                                pending.stopLossPercent
+                            ),
                         positionUsdt,
                         purchasedBnb:
                             entry.purchasedBnb,
                         effectiveEntryUsdt:
-                            entry
-                                .effectiveEntryUsdt,
+                            entry.effectiveEntryUsdt,
                         entryPoolFeeUsdt:
-                            entry
-                                .entryPoolFeeUsdt,
+                            entry.entryPoolFeeUsdt,
                         entrySlippageUsdt:
-                            entry
-                                .entrySlippageUsdt,
+                            entry.entrySlippageUsdt,
                         entryGasUsdt:
                             entry.entryGasUsdt,
                         approvalGasUsdt:
@@ -1041,15 +1045,16 @@ async function runBacktest({
                 account.pendingEntry = {
                     signalTime:
                         candle.closeTime,
-                    signalIndex: index,
+                    signalIndex:
+                        index,
                     signalPriceUsdt:
                         candle.close,
                     targetPriceUsdt:
-                        decision
-                            .projectedExitPriceUsdt,
+                        decision.projectedExitPriceUsdt,
                     proposedPositionUsdt:
-                        decision
-                            .proposedPositionUsdt,
+                        decision.proposedPositionUsdt,
+                    stopLossPercent:
+                        decision.stopLossPercent,
                     indicators:
                         decision.indicators
                 };
