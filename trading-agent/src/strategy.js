@@ -96,8 +96,11 @@ function normalizeStrategyConfig(suppliedConfig = {}) {
 }
 
 function getRequiredWarmupCandles(indicatorConfig = {}) {
-    const longSmaPeriod = indicatorConfig.longSmaPeriod ?? 50;
-    const slopeLookback = 12;
+    const longSmaPeriod =
+        indicatorConfig.longSmaPeriod ?? 50;
+
+    const slopeLookback =
+        indicatorConfig.longSmaSlope1hLookback ?? 12;
 
     return longSmaPeriod + slopeLookback;
 }

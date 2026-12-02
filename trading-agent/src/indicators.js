@@ -56,6 +56,44 @@ function assertCandles(candles) {
     }
 }
 
+function detectCandleIntervalMinutes(candles) {
+    if (candles.length < 2) {
+        throw new Error("At least two candles are required to detect the interval.");
+    }
+
+    const intervalMilliseconds =
+        candles[1].openTime - candles[0].openTime;
+
+    const intervalMinutes =
+        intervalMilliseconds / 60_000;
+
+    if (
+        !Number.isInteger(intervalMinutes) ||
+        intervalMinutes <= 0
+    ) {
+        throw new Error("Unable to detect a valid candle interval.");
+    }
+
+    return intervalMinutes;
+}
+
+function calculateTimeLookback(
+    targetMinutes,
+    candleIntervalMinutes
+) {
+    const periods =
+        targetMinutes / candleIntervalMinutes;
+
+    if (!Number.isInteger(periods) || periods <= 0) {
+        throw new Error(
+            `${targetMinutes}-minute indicators are not supported ` +
+            `with ${candleIntervalMinutes}-minute candles.`
+        );
+    }
+
+    return periods;
+}
+
 function calculateSmaSeries(values, period) {
     assertNumericArray(values);
     assertPeriod(period);
@@ -459,9 +497,38 @@ function calculateBollingerPosition(close, bands) {
 function buildIndicatorSeries(candles, suppliedConfig = {}) {
     assertCandles(candles);
 
+    const candleIntervalMinutes =
+        suppliedConfig.candleIntervalMinutes ??
+        detectCandleIntervalMinutes(candles);
+
     const config = {
         ...DEFAULT_INDICATOR_CONFIG,
-        ...suppliedConfig
+        ...suppliedConfig,
+        candleIntervalMinutes,
+        return5mLookback:
+            suppliedConfig.return5mLookback ??
+            calculateTimeLookback(
+                5,
+                candleIntervalMinutes
+            ),
+        return15mLookback:
+            suppliedConfig.return15mLookback ??
+            calculateTimeLookback(
+                15,
+                candleIntervalMinutes
+            ),
+        return1hLookback:
+            suppliedConfig.return1hLookback ??
+            calculateTimeLookback(
+                60,
+                candleIntervalMinutes
+            ),
+        longSmaSlope1hLookback:
+            suppliedConfig.longSmaSlope1hLookback ??
+            calculateTimeLookback(
+                60,
+                candleIntervalMinutes
+            )
     };
 
     const closes = candles.map(candle => candle.close);
@@ -516,16 +583,28 @@ function buildIndicatorSeries(candles, suppliedConfig = {}) {
         calculateBullishReversalSeries(candles);
 
     const return5m =
-        calculatePercentChangeSeries(closes, 1);
+        calculatePercentChangeSeries(
+            closes,
+            config.return5mLookback
+        );
 
     const return15m =
-        calculatePercentChangeSeries(closes, 3);
+        calculatePercentChangeSeries(
+            closes,
+            config.return15mLookback
+        );
 
     const return1h =
-        calculatePercentChangeSeries(closes, 12);
+        calculatePercentChangeSeries(
+            closes,
+            config.return1hLookback
+        );
 
     const longSmaSlope1h =
-        calculateSlopePercentSeries(longSma, 12);
+        calculateSlopePercentSeries(
+            longSma,
+            config.longSmaSlope1hLookback
+        );
 
     const atrPercent =
         new Array(candles.length).fill(null);
@@ -699,5 +778,7 @@ module.exports = {
     calculateSmaSeries,
     calculateSlopePercentSeries,
     calculateTrueRangeSeries,
-    getIndicatorSnapshot
+    getIndicatorSnapshot, 
+    calculateTimeLookback,
+    detectCandleIntervalMinutes,
 };
