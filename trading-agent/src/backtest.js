@@ -6,7 +6,9 @@ const { buildIndicatorSeries } = require("./indicators");
 const {
     evaluateEntrySignal,
     evaluateExitSignal,
-    getRequiredWarmupCandles
+    getRequiredWarmupCandles, 
+    calculateNetRewardRisk,
+    calculateStopPrice,
 } = require("./strategy");
 
 const {
@@ -662,7 +664,13 @@ async function runBacktest({
             config.startingUsdt,
         position: null,
         pendingEntry: null,
-        approvalPaid: false
+        approvalPaid: false, 
+        stopLossPercent: decision.stopLossPercent,
+        stopPriceUsdt:
+            calculateStopPrice(
+                candle.open,
+                pending.stopLossPercent
+            ),
     };
 
     const riskState =
@@ -719,6 +727,19 @@ async function runBacktest({
                     costConfig
                 });
 
+            const projectedRewardRisk =
+                calculateNetRewardRisk({
+                    positionUsdt,
+                    entryPriceUsdt:
+                        candle.open,
+                    targetPriceUsdt:
+                        pending.targetPriceUsdt,
+                    stopLossPercent:
+                        pending.stopLossPercent,
+                    includeApproval,
+                    costConfig
+                });
+
             const riskEvaluation =
                 evaluateEntryRisk({
                     state: riskState,
@@ -746,6 +767,14 @@ async function runBacktest({
                 ) *
                 100;
 
+            if (
+                projectedRewardRisk.ratio <
+                config.minimumNetRewardRiskRatio
+            ) {
+                pendingReasons.push(
+                    "PROJECTED_NET_REWARD_RISK_TOO_LOW"
+                );
+            }
             if (
                 projectedMovementAtExecution <
                 config.minimumProjectedMovementPercent

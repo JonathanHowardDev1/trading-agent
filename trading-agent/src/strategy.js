@@ -13,7 +13,8 @@ const {
 
 const {
     createRiskState,
-    evaluateEntryRisk
+    evaluateEntryRisk, 
+    simulateRoundTrip
 } = require("./risk-manager");
 
 const DEFAULT_STRATEGY_CONFIG = {
@@ -31,13 +32,27 @@ const DEFAULT_STRATEGY_CONFIG = {
     minimumHoldMinutes: 15,
     strongDowntrendSlopePercent: -0.5, 
     targetSafetyBufferPercent: 0.1,
-    minimumProjectedMovementPercent: 1.5
+    minimumProjectedMovementPercent: 1.5, 
+    minimumNetRewardRiskRatio: 1.5,
+    dynamicStopLoss: {
+        enabled: false,
+        atrMultiplier: 5,
+        minimumPercent: 0.2,
+        maximumPercent: 0.35
+    }
 };
 
 function normalizeStrategyConfig(suppliedConfig = {}) {
+
+    const dynamicStopLoss = {
+        ...DEFAULT_STRATEGY_CONFIG.dynamicStopLoss,
+        ...(suppliedConfig.dynamicStopLoss ?? {})
+    };
+
     const config = {
         ...DEFAULT_STRATEGY_CONFIG,
-        ...suppliedConfig
+        ...suppliedConfig,
+        dynamicStopLoss
     };
 
     const requiredNumbers = [
@@ -56,6 +71,7 @@ function normalizeStrategyConfig(suppliedConfig = {}) {
         "strongDowntrendSlopePercent",
         "targetSafetyBufferPercent",
         "minimumProjectedMovementPercent",
+        "minimumNetRewardRiskRatio",
     ];
 
     if (config.minimumProjectedMovementPercent <= 0) {
@@ -90,6 +106,43 @@ function normalizeStrategyConfig(suppliedConfig = {}) {
 
     if (config.maximumHoldMinutes <= 0) {
         throw new Error("maximumHoldMinutes must be greater than zero.");
+    }
+
+    if (config.minimumNetRewardRiskRatio < 0) {
+        throw new Error(
+            "minimumNetRewardRiskRatio cannot be negative."
+        );
+    }
+
+    if (typeof config.dynamicStopLoss.enabled !== "boolean") {
+        throw new Error(
+            "dynamicStopLoss.enabled must be a boolean."
+        );
+    }
+
+    const dynamicValues = [
+        "atrMultiplier",
+        "minimumPercent",
+        "maximumPercent"
+    ];
+
+    for (const name of dynamicValues) {
+        const value = config.dynamicStopLoss[name];
+
+        if (!Number.isFinite(value) || value <= 0) {
+            throw new Error(
+                `dynamicStopLoss.${name} must be greater than zero.`
+            );
+        }
+    }
+
+    if (
+        config.dynamicStopLoss.minimumPercent >
+        config.dynamicStopLoss.maximumPercent
+    ) {
+        throw new Error(
+            "dynamicStopLoss.minimumPercent cannot exceed maximumPercent."
+        );
     }
 
     return config;
@@ -315,6 +368,38 @@ function evaluateEntrySignal({
         );
     }
 
+    const stopLossPercent =
+        calculateEntryStopLossPercent(
+            indicators.atrPercent,
+            strategyConfig
+        );
+
+    const rewardRiskEvaluation =
+        calculateNetRewardRisk({
+            positionUsdt: proposedPositionUsdt,
+            entryPriceUsdt: candle.close,
+            targetPriceUsdt:
+                projectedExitPriceUsdt,
+            stopLossPercent,
+            includeApproval:
+                approvalRequired,
+            costConfig
+        });
+
+    if (
+        rewardRiskEvaluation.ratio <
+        strategyConfig.minimumNetRewardRiskRatio
+    ) {
+        return createSkipDecision(
+            [
+                "PROJECTED_NET_REWARD_RISK_TOO_LOW"
+            ],
+            index,
+            candle,
+            indicators
+        );
+    }
+
     const riskEvaluation = evaluateEntryRisk({
         state: riskState,
         timestamp: candle.closeTime,
@@ -345,12 +430,102 @@ function evaluateEntrySignal({
         reasons: ["QUALIFIED_MEAN_REVERSION_ENTRY"],
         indicators,
         costEvaluation,
-        riskEvaluation
+        riskEvaluation, 
+        stopLossPercent,
+        stopPriceUsdt:
+            rewardRiskEvaluation.stopPriceUsdt,
+        rewardRiskEvaluation,
     };
 }
 
 function calculateStopPrice(entryPriceUsdt, stopLossPercent) {
     return entryPriceUsdt * (1 - (stopLossPercent / 100));
+}
+
+function calculateEntryStopLossPercent(
+    atrPercent,
+    suppliedConfig
+) {
+    const config =
+        normalizeStrategyConfig(suppliedConfig);
+
+    if (!config.dynamicStopLoss.enabled) {
+        return config.stopLossPercent;
+    }
+
+    if (!Number.isFinite(atrPercent) || atrPercent <= 0) {
+        throw new Error(
+            "ATR percent is required for a dynamic stop."
+        );
+    }
+
+    const calculatedPercent =
+        atrPercent *
+        config.dynamicStopLoss.atrMultiplier;
+
+    return Math.min(
+        config.dynamicStopLoss.maximumPercent,
+        Math.max(
+            config.dynamicStopLoss.minimumPercent,
+            calculatedPercent
+        )
+    );
+}
+
+function calculateNetRewardRisk({
+    positionUsdt,
+    entryPriceUsdt,
+    targetPriceUsdt,
+    stopLossPercent,
+    includeApproval,
+    costConfig
+}) {
+    const stopPriceUsdt =
+        calculateStopPrice(
+            entryPriceUsdt,
+            stopLossPercent
+        );
+
+    const targetSimulation =
+        simulateRoundTrip({
+            positionUsdt,
+            entryPriceUsdt,
+            exitPriceUsdt: targetPriceUsdt,
+            includeApproval,
+            costConfig
+        });
+
+    const stopSimulation =
+        simulateRoundTrip({
+            positionUsdt,
+            entryPriceUsdt,
+            exitPriceUsdt: stopPriceUsdt,
+            includeApproval,
+            costConfig
+        });
+
+    const netRewardUsdt =
+        Math.max(
+            0,
+            targetSimulation.netProfitUsdt
+        );
+
+    const netRiskUsdt =
+        Math.max(
+            0,
+            -stopSimulation.netProfitUsdt
+        );
+
+    return {
+        stopLossPercent,
+        stopPriceUsdt,
+        netRewardUsdt,
+        netRiskUsdt,
+        ratio:
+            netRiskUsdt > 0
+                ? netRewardUsdt / netRiskUsdt
+                : Infinity
+    };
 }
 
 function calculateTrailingStopPrice(highestPriceUsdt, trailingStopPercent) {
@@ -381,10 +556,13 @@ function evaluateExitSignal({
     const heldMinutes =
         heldMilliseconds / 60_000;
 
-    const stopPrice = calculateStopPrice(
-        position.entryPriceUsdt,
-        strategyConfig.stopLossPercent
-    );
+    const stopPrice =
+        Number.isFinite(position.stopPriceUsdt)
+            ? position.stopPriceUsdt
+            : calculateStopPrice(
+                position.entryPriceUsdt,
+                strategyConfig.stopLossPercent
+            );
 
     const highestPriceBeforeCandle =
         position.highestPriceUsdt ??
@@ -692,5 +870,7 @@ module.exports = {
     evaluateTechnicalEntry,
     getConservativeTriggeredPrice,
     getRequiredWarmupCandles,
-    normalizeStrategyConfig
+    normalizeStrategyConfig, 
+    calculateEntryStopLossPercent,
+    calculateNetRewardRisk,
 };
