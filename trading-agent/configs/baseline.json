@@ -1,0 +1,32 @@
+{
+  "startingUsdt": 50,
+  "maximumPositionPercent": 0.5,
+  "rsiEntryMaximum": 38,
+  "stopLossPercent": 1.5,
+  "maximumHoldMinutes": 180,
+  "minimumNetProfitUsdt": 0.1,
+  "minimumProfitToCostRatio": 2,
+  "maximumTradesPerDay": 8,
+  "cooldownMinutes": 15,
+  "maximumDailyLossPercent": 3,
+  "maximumDrawdownPercent": 8,
+  "maximumConsecutiveLosses": 4,
+  "costMultiplier": 1,
+  "costModel": {
+    "poolFeePercent": 0.25,
+    "slippagePercentPerSwap": 0.05,
+    "gasPriceGwei": 0.05,
+    "swapGasUnits": 250000,
+    "approvalGasUnits": 65000
+  },
+  "minimumPullbackPercent": 0.35,
+  "maximumBollingerPosition": 0.25,
+  "minimumAtrPercent": 0.08,
+  "minimumOneHourReturnPercent": -2,
+  "minimumLongSmaSlopePercent": -0.25,
+  "maximumRisingStreak": 2,
+  "trailingActivationPercent": 0.75,
+  "trailingStopPercent": 0.5,
+  "minimumHoldMinutes": 15,
+  "strongDowntrendSlopePercent": -0.5
+}

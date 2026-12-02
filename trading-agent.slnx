@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="trading-agent/trading-agent.esproj">
+    <Build />
+    <Deploy />
+  </Project>
+</Solution>
