@@ -28,9 +28,14 @@ function parseArguments(values) {
     return args;
 }
 
-function createProfileConfig(baseline, profile) {
+function createProfileConfig(
+    baseline,
+    profile,
+    minimumProjectedMovementPercent
+) {
     return {
         ...baseline,
+        minimumProjectedMovementPercent,
         costMultiplier: profile.costMultiplier,
         costModel: {
             ...baseline.costModel,
@@ -39,9 +44,14 @@ function createProfileConfig(baseline, profile) {
     };
 }
 
-function createConsoleRow(profileName, summary) {
+function createConsoleRow(
+    profileName,
+    movementPercent,
+    summary
+) {
     return {
         profile: profileName,
+        movement: `${movementPercent}%`,
         trades: summary.closedTrades,
         wins: summary.winningTrades,
         losses: summary.losingTrades,
@@ -89,7 +99,28 @@ async function main() {
         "stress"
     ];
 
-    const results = {};
+    const movements = (
+        args.movements ??
+        String(
+            baseline.minimumProjectedMovementPercent
+        )
+    )
+        .split(",")
+        .map(value => Number(value.trim()));
+
+    if (
+        movements.some(
+            value =>
+                !Number.isFinite(value) ||
+                value <= 0
+        )
+    ) {
+        throw new Error(
+            "Movement values must be positive numbers."
+        );
+    }
+
+    const results = [];
 
     for (const profileName of profileNames) {
         const profile = profiles[profileName];
@@ -100,42 +131,50 @@ async function main() {
             );
         }
 
-        const config = createProfileConfig(
-            baseline,
-            profile
-        );
+        for (const movementPercent of movements) {
+            const config = createProfileConfig(
+                baseline,
+                profile,
+                movementPercent
+            );
 
-        console.log(
-            `Running ${profileName} cost profile...`
-        );
+            console.log(
+                `Running ${profileName} costs ` +
+                `with ${movementPercent}% movement...`
+            );
 
-        const result = await runBacktest({
-            candles: dataset.candles,
-            config,
-            mode: "fast"
-        });
+            const result = await runBacktest({
+                candles: dataset.candles,
+                config,
+                mode: "fast"
+            });
 
-        results[profileName] = {
-            description: profile.description,
-            effectiveCostModel: {
-                ...config.costModel,
-                costMultiplier: config.costMultiplier
-            },
-            summary: result.summary,
-            trades: result.trades,
-            events: result.events
-        };
+            results.push({
+                profile: profileName,
+                movementPercent,
+                description: profile.description,
+                effectiveCostModel: {
+                    ...config.costModel,
+                    costMultiplier:
+                        config.costMultiplier
+                },
+                summary: result.summary,
+                trades: result.trades,
+                events: result.events
+            });
+        }
     }
 
     console.log("");
-    console.log("Cost Profile Comparison");
-    console.log("=======================");
+    console.log("Cost and Movement Comparison");
+    console.log("============================");
 
     console.table(
-        profileNames.map(profileName =>
+        results.map(result =>
             createConsoleRow(
-                profileName,
-                results[profileName].summary
+                result.profile,
+                result.movementPercent,
+                result.summary
             )
         )
     );
@@ -154,6 +193,7 @@ async function main() {
         generatedAt: new Date().toISOString(),
         dataset: dataset.metadata,
         baselineConfiguration: baseline,
+        movements,
         results
     };
 
