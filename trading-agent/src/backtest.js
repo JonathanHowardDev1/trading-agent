@@ -664,13 +664,7 @@ async function runBacktest({
             config.startingUsdt,
         position: null,
         pendingEntry: null,
-        approvalPaid: false, 
-        proposedPositionUsdt:
-            decision.proposedPositionUsdt,
-        stopLossPercent:
-            decision.stopLossPercent,
-        indicators:
-            decision.indicators
+        approvalPaid: false
     };
 
     const riskState =
