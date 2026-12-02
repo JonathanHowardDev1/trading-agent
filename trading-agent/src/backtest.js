@@ -736,6 +736,24 @@ async function runBacktest({
 
             const pendingReasons = [];
 
+            const projectedMovementAtExecution =
+                (
+                    (
+                        pending.targetPriceUsdt -
+                        candle.open
+                    ) /
+                    candle.open
+                ) *
+                100;
+
+            if (
+                projectedMovementAtExecution <
+                config.minimumProjectedMovementPercent
+            ) {
+                pendingReasons.push(
+                    "PROJECTED_MOVEMENT_SHRANK_BELOW_MINIMUM"
+                );
+            }
             if (
                 pending.targetPriceUsdt <=
                 candle.open

@@ -31,6 +31,7 @@ const DEFAULT_STRATEGY_CONFIG = {
     minimumHoldMinutes: 15,
     strongDowntrendSlopePercent: -0.5, 
     targetSafetyBufferPercent: 0.1,
+    minimumProjectedMovementPercent: 1.5
 };
 
 function normalizeStrategyConfig(suppliedConfig = {}) {
@@ -54,7 +55,14 @@ function normalizeStrategyConfig(suppliedConfig = {}) {
         "minimumHoldMinutes",
         "strongDowntrendSlopePercent",
         "targetSafetyBufferPercent",
+        "minimumProjectedMovementPercent",
     ];
+
+    if (config.minimumProjectedMovementPercent <= 0) {
+        throw new Error(
+            "minimumProjectedMovementPercent must be greater than zero."
+        );
+    }
 
     if (config.targetSafetyBufferPercent < 0) {
         throw new Error(
@@ -251,34 +259,39 @@ function evaluateEntrySignal({
         requiredTarget.requiredExitPriceUsdt *
         (
             1 +
-            (
-                strategyConfig.targetSafetyBufferPercent /
-                100
-            )
+            strategyConfig.targetSafetyBufferPercent /
+            100
         );
+
+    const movementRequiredTarget =
+        candle.close *
+        (
+            1 +
+            strategyConfig.minimumProjectedMovementPercent /
+            100
+        );
+
+    const projectedExitPriceUsdt = Math.max(
+        indicators.bollinger.middle,
+        bufferedRequiredTarget,
+        movementRequiredTarget
+    );
 
     const maximumSupportedTarget =
         indicators.bollinger.upper;
 
     if (
         !Number.isFinite(maximumSupportedTarget) ||
-        bufferedRequiredTarget >
+        projectedExitPriceUsdt >
         maximumSupportedTarget
     ) {
         return createSkipDecision(
-            [
-                "REQUIRED_TARGET_OUTSIDE_BOLLINGER_RANGE"
-            ],
+            ["REQUIRED_TARGET_OUTSIDE_BOLLINGER_RANGE"],
             index,
             candle,
             indicators
         );
     }
-
-    const projectedExitPriceUsdt = Math.max(
-        indicators.bollinger.middle,
-        bufferedRequiredTarget
-    );
 
     const costEvaluation = evaluateTradeOpportunity({
         positionUsdt: proposedPositionUsdt,
